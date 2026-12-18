@@ -112,6 +112,12 @@ export class ManagedClusterAddOn extends KubeObject {
 
 export class ClusterManagementAddOn extends KubeObject {
   static kind = 'ClusterManagementAddOn';
+  static get detailsRoute() {
+    return 'ocm-addon-detail';
+  }
+  static get listRoute() {
+    return 'ocm-addons';
+  }
   static apiName = 'clustermanagementaddons';
   static apiVersion = 'addon.open-cluster-management.io/v1beta1';
   static isNamespaced = false;
