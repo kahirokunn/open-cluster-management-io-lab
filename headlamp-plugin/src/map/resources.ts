@@ -1,5 +1,8 @@
 export const clusterGroup = 'cluster.open-cluster-management.io';
+export const policyGroup = 'policy.open-cluster-management.io';
 export const placementLabel = clusterGroup + '/placement';
+export const rootPolicyLabel = policyGroup + '/root-policy';
+export const policyClusterLabel = policyGroup + '/cluster-name';
 
 // Custom resource fields follow the served version of the installed CRD.
 export interface ResourceObject {

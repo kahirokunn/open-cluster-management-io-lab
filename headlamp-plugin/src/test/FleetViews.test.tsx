@@ -5,6 +5,7 @@ import ClusterSets from '../clusters/ClusterSets';
 import ManifestWorkDetail from '../manifestwork/ManifestWorkDetail';
 import PlacementDetail from '../placements/PlacementDetail';
 import { prioritizers } from '../placements/PlacementScores';
+import { PolicyDetail } from '../policies/Policies';
 import { i18n } from './i18n';
 
 const api = vi.hoisted(() => ({
@@ -14,6 +15,8 @@ const api = vi.hoisted(() => ({
   placement: vi.fn(),
   decisions: vi.fn(),
   scores: vi.fn(),
+  policy: vi.fn(),
+  copies: vi.fn(),
   work: vi.fn(),
 }));
 vi.mock('../resources', () => ({
@@ -27,6 +30,7 @@ vi.mock('../resources', () => ({
     apiName: 'addonplacementscores',
     apiGroupName: 'cluster.open-cluster-management.io',
   },
+  Policy: { useGet: api.policy, useList: api.copies },
   ManifestWork: { useGet: api.work },
 }));
 vi.mock('../common/useSelectedNamespaces', () => ({ useSelectedNamespaces: () => ['fleet'] }));
@@ -306,4 +310,50 @@ it('uses the configured resource and score, retaining raw values but zeroing exp
   expect(west.getByText('4')).toBeTruthy();
   expect(west.getByText('0')).toBeTruthy();
   expect(west.getByText(/Expired/)).toBeTruthy();
+});
+
+it('shows root compliance and only the violation history of its replicas on the same hub', () => {
+  api.policy.mockReturnValue([
+    {
+      cluster: 'hub',
+      metadata: { namespace: 'fleet', name: 'app' },
+      jsonData: { status: { status: [{ clustername: 'east', compliant: 'NonCompliant' }] } },
+    },
+  ]);
+  function copy(hub: string, root: string, message: string) {
+    return {
+      cluster: hub,
+      metadata: {
+        namespace: 'east',
+        labels: { 'policy.open-cluster-management.io/root-policy': root },
+      },
+      jsonData: {
+        status: {
+          details: [
+            {
+              templateMeta: { name: 'audit' },
+              compliant: 'NonCompliant',
+              history: [{ message }, { message: 'Previous event' }],
+            },
+          ],
+        },
+      },
+    };
+  }
+  api.copies.mockReturnValue({
+    items: [
+      copy('hub', 'fleet.app', 'Missing ConfigMap'),
+      copy('other', 'fleet.app', 'Wrong hub'),
+      copy('hub', 'fleet.other', 'Wrong policy'),
+    ],
+  });
+  render(<PolicyDetail />);
+  expect(api.copies).toHaveBeenCalledWith({
+    clusters: ['hub'],
+    labelSelector: 'policy.open-cluster-management.io/root-policy=fleet.app',
+  });
+  expect(screen.getAllByText('NonCompliant')).toHaveLength(2);
+  expect(screen.getByText('Missing ConfigMap')).toBeTruthy();
+  expect(screen.getByText(/Previous event/)).toBeTruthy();
+  expect(screen.queryByText(/Wrong/)).toBeNull();
 });

@@ -156,12 +156,19 @@ export class ClusterManagementAddOn extends KubeObject {
 
 export class Policy extends KubeObject {
   static kind = 'Policy';
+  static get detailsRoute() {
+    return 'ocm-policy-detail';
+  }
+  static get listRoute() {
+    return 'ocm-policies';
+  }
   static apiName = 'policies';
   static apiVersion = 'policy.open-cluster-management.io/v1';
   static isNamespaced = true;
 
   get complianceState(): string {
-    return this.jsonData.status?.compliant ?? 'Pending';
+    if (this.jsonData.spec?.disabled) return 'Disabled';
+    return this.jsonData.status?.compliant || 'Unknown';
   }
 }
 

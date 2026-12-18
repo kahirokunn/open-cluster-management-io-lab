@@ -13,6 +13,7 @@ import ManifestWorkReplicaSetList from './manifestworkreplicaset/ManifestWorkRep
 import Overview from './overview/Overview';
 import PlacementDetail from './placements/PlacementDetail';
 import PlacementList, { AddOnScoreList } from './placements/PlacementList';
+import { PolicyDetail, PolicyList } from './policies/Policies';
 import { registerOCMSidebar } from './sidebar';
 
 // Top-level OCM sidebar group, which shows the pages for the selected cluster's role
@@ -118,6 +119,37 @@ registerRoute({
   component: () => (
     <OCMPage clusterRole="hub" title="Placement">
       <PlacementDetail />
+    </OCMPage>
+  ),
+});
+
+registerSidebarEntry({
+  parent: 'ocm',
+  name: 'ocm-policies',
+  label: 'Policies',
+  url: '/ocm/policies',
+});
+
+registerRoute({
+  path: '/ocm/policies',
+  sidebar: 'ocm-policies',
+  name: 'ocm-policies',
+  exact: true,
+  component: () => (
+    <OCMPage clusterRole="hub" title="Policies">
+      <PolicyList />
+    </OCMPage>
+  ),
+});
+
+registerRoute({
+  path: '/ocm/policies/:namespace/:name',
+  sidebar: 'ocm-policies',
+  name: 'ocm-policy-detail',
+  exact: true,
+  component: () => (
+    <OCMPage clusterRole="hub" title="Policy">
+      <PolicyDetail />
     </OCMPage>
   ),
 });

@@ -16,6 +16,7 @@ const hubPages = [
   'ocm-clusters',
   'ocm-clustersets',
   'ocm-placements',
+  'ocm-policies',
   'ocm-manifestwork',
   'ocm-manifestworkreplicasets',
   'ocm-addons',
