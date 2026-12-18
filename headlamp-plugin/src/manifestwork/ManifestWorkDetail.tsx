@@ -1,196 +1,187 @@
+import { useTranslation } from '@kinvolk/headlamp-plugin/lib';
 import {
   ConditionsTable,
+  DetailsGrid,
   Link,
-  MainInfoSection,
+  Loader,
   SectionBox,
   SimpleTable,
 } from '@kinvolk/headlamp-plugin/lib/components/common';
-import { useParams } from 'react-router-dom';
-import StatusLabel, { conditionToStatus } from '../common/StatusLabel';
-import { getConditionStatus, useOCMContext } from '../helpers';
+import { ResourceErrorNotice } from '../common/ResourceState';
+import { SpecEditor } from '../common/SpecEditor';
+import { ConditionStatusLabel } from '../common/StatusLabel';
+import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoordinates';
+import { getConditionStatus } from '../helpers';
+import { replicaSetOf } from '../manifestworkreplicaset/owner';
 import { ManifestWork } from '../resources';
+import ManifestsSection from './ManifestsSection';
+import WorkSource, { workController } from './WorkSource';
 
-export default function ManifestWorkDetail() {
-  const { namespace, name } = useParams<{ namespace: string; name: string }>();
-  const ctx = useOCMContext();
-  const [work, error] = ManifestWork.useGet(name!, namespace!);
+interface ManifestStatus {
+  resourceMeta?: { kind?: string; name?: string; namespace?: string };
+  conditions?: { type: string; status: string; reason?: string; message?: string }[];
+  statusFeedback?: {
+    values?: {
+      name: string;
+      fieldValue: { integer?: number; boolean?: boolean; string?: string; jsonRaw?: string };
+    }[];
+  };
+}
 
-  if (ctx.type === 'loading') {
+const wrapAnywhere = { overflowWrap: 'anywhere' } as const;
+
+function conditionIssues({ conditions }: ManifestStatus) {
+  const issues = conditions?.filter(
+    c =>
+      (c.type === 'Degraded' ? c.status !== 'False' : c.status !== 'True') &&
+      (c.reason || c.message)
+  );
+  if (!issues?.length) return '-';
+  return issues.map(c => (
+    <div key={c.type} style={wrapAnywhere}>
+      {[`${c.type}=${c.status}`, c.reason, c.message].filter(Boolean).join(' · ')}
+    </div>
+  ));
+}
+
+function feedbackValues({ statusFeedback }: ManifestStatus) {
+  const values = statusFeedback?.values;
+  if (!values?.length) return '-';
+  return values.map(({ name, fieldValue }) => (
+    <div key={name} style={wrapAnywhere}>
+      <strong>{name}</strong>{' '}
+      <code>
+        {String(
+          fieldValue.integer ?? fieldValue.boolean ?? fieldValue.string ?? fieldValue.jsonRaw ?? '-'
+        )}
+      </code>
+    </div>
+  ));
+}
+
+export default function ManifestWorkDetail(selected: DetailCoordinates = {}) {
+  const { t } = useTranslation();
+  const { namespace, name, cluster: connection } = useDetailCoordinates(selected);
+  const [work, error] = ManifestWork.useGet(name!, namespace, { cluster: connection });
+
+  if (!work || error?.status === 401 || error?.status === 403 || error?.status === 404) {
     return (
       <SectionBox title="ManifestWork">
-        <p>Loading...</p>
-      </SectionBox>
-    );
-  }
-
-  if (ctx.type === 'managed') {
-    return (
-      <SectionBox title="ManifestWork">
-        <p>This is a managed cluster. Switch to the hub cluster to see manifest works.</p>
-      </SectionBox>
-    );
-  }
-
-  if (ctx.type === 'none') {
-    return (
-      <SectionBox title="ManifestWork">
-        <p>Open Cluster Management is not installed on this cluster.</p>
-      </SectionBox>
-    );
-  }
-
-  if (error) {
-    return (
-      <SectionBox title="ManifestWork">
-        <p>Error loading manifest work: {error.toString()}</p>
-      </SectionBox>
-    );
-  }
-
-  if (!work) {
-    return (
-      <SectionBox title="ManifestWork">
-        <p>Loading...</p>
+        {error ? (
+          <ResourceErrorNotice error={error} resource="ManifestWork" />
+        ) : (
+          <Loader title={t('Loading ManifestWork…')} />
+        )}
       </SectionBox>
     );
   }
 
   const applied = getConditionStatus(work.jsonData.status?.conditions, 'Applied');
   const available = getConditionStatus(work.jsonData.status?.conditions, 'Available');
+  const generated = replicaSetOf(work) || workController(work);
 
-  const resourceStatuses: Array<{
-    kind: string;
-    name: string;
-    namespace: string;
-    applied: string;
-    available: string;
-  }> = (work.jsonData.status?.resourceStatus?.manifests ?? []).map((m: any) => {
-    const appliedCond = m.conditions?.find((c: any) => c.type === 'Applied');
-    const availableCond = m.conditions?.find((c: any) => c.type === 'Available');
-    return {
-      kind: m.resourceMeta?.kind ?? '-',
-      name: m.resourceMeta?.name ?? '-',
-      namespace: m.resourceMeta?.namespace ?? '-',
-      applied: appliedCond?.status ?? 'Unknown',
-      available: availableCond?.status ?? 'Unknown',
-    };
-  });
+  const resourceStatuses: ManifestStatus[] = work.jsonData.status?.resourceStatus?.manifests ?? [];
+
+  const conditionLabel = (row: ManifestStatus, type: string) => (
+    <ConditionStatusLabel status={getConditionStatus(row.conditions, type)?.status} />
+  );
 
   return (
     <>
-      <MainInfoSection
-        resource={work}
-        title="ManifestWork"
+      {error && <ResourceErrorNotice error={error} resource="ManifestWork" hasData />}
+      <DetailsGrid
+        noDefaultActions
+        resourceType={ManifestWork}
+        actions={generated ? [] : [<SpecEditor key="edit-work" item={work} disabled={!!error} />]}
+        name={work.metadata.name}
+        cluster={work.cluster}
+        namespace={work.metadata.namespace}
+        withEvents
         extraInfo={[
           {
-            name: 'Source',
-            value: (() => {
-              const replicaSet =
-                work.jsonData.metadata?.labels?.[
-                  'work.open-cluster-management.io/manifestworkreplicaset'
-                ];
-              return replicaSet ? (
-                <StatusLabel status="success">ReplicaSet ({replicaSet})</StatusLabel>
-              ) : (
-                <StatusLabel status="unknown">Manual</StatusLabel>
-              );
-            })(),
+            name: t('Source'),
+            value: <WorkSource work={work} />,
           },
           {
-            name: 'Target Cluster',
+            name: t('Target Cluster'),
             value: (
-              <Link routeName="ocm-cluster-detail" params={{ name: work.metadata.namespace }}>
+              <Link
+                routeName="ocm-cluster-detail"
+                params={{ name: work.metadata.namespace, cluster: work.cluster }}
+              >
                 {work.metadata.namespace}
               </Link>
             ),
           },
           {
-            name: 'Manifests',
+            name: t('Manifests'),
             value: work.manifestCount.toString(),
           },
           {
-            name: 'Applied',
+            name: t('Applied'),
             value: (
-              <StatusLabel status={conditionToStatus(applied?.status)}>
-                {applied?.status === 'True'
-                  ? 'Applied'
-                  : applied?.status === 'False'
-                  ? 'Not Applied'
-                  : 'Unknown'}
-              </StatusLabel>
+              <ConditionStatusLabel
+                status={applied?.status}
+                whenTrue={t('Applied')}
+                whenFalse={t('Not Applied')}
+              />
             ),
           },
           {
-            name: 'Available',
+            name: t('Available'),
             value: (
-              <StatusLabel status={conditionToStatus(available?.status)}>
-                {available?.status === 'True'
-                  ? 'Available'
-                  : available?.status === 'False'
-                  ? 'Unavailable'
-                  : 'Unknown'}
-              </StatusLabel>
+              <ConditionStatusLabel
+                status={available?.status}
+                whenTrue={t('Available')}
+                whenFalse={t('Unavailable')}
+              />
+            ),
+          },
+        ]}
+        extraSections={[
+          {
+            id: 'ocm.manifests',
+            section: <ManifestsSection owner={work} manifests={work.manifests} />,
+          },
+          {
+            id: 'ocm.resource-status',
+            section:
+              resourceStatuses.length > 0 ? (
+                <SectionBox title={t('Resource Status')}>
+                  <SimpleTable
+                    data={resourceStatuses}
+                    columns={[
+                      {
+                        label: t('Kind'),
+                        getter: (r: ManifestStatus) => r.resourceMeta?.kind ?? '-',
+                      },
+                      {
+                        label: t('Name'),
+                        getter: (r: ManifestStatus) => r.resourceMeta?.name ?? '-',
+                      },
+                      {
+                        label: t('Namespace'),
+                        getter: (r: ManifestStatus) => r.resourceMeta?.namespace || '-',
+                      },
+                      { label: t('Applied'), getter: r => conditionLabel(r, 'Applied') },
+                      { label: t('Available'), getter: r => conditionLabel(r, 'Available') },
+                      { label: t('Reason'), getter: conditionIssues },
+                      { label: t('Feedback'), getter: feedbackValues },
+                    ]}
+                  />
+                </SectionBox>
+              ) : null,
+          },
+          {
+            id: 'ocm.conditions',
+            section: (
+              <SectionBox title={t('Conditions')}>
+                <ConditionsTable resource={work.jsonData} />
+              </SectionBox>
             ),
           },
         ]}
       />
-
-      <SectionBox title="Manifests">
-        <SimpleTable
-          data={work.manifests}
-          columns={[
-            {
-              label: 'Kind',
-              getter: (m: { kind: string }) => m.kind,
-            },
-            {
-              label: 'Name',
-              getter: (m: { metadata: { name: string } }) => m.metadata.name,
-            },
-            {
-              label: 'Namespace',
-              getter: (m: { metadata: { namespace?: string } }) => m.metadata.namespace || '-',
-            },
-            {
-              label: 'API Version',
-              getter: (m: { apiVersion: string }) => m.apiVersion,
-            },
-          ]}
-        />
-      </SectionBox>
-
-      {resourceStatuses.length > 0 && (
-        <SectionBox title="Resource Status">
-          <SimpleTable
-            data={resourceStatuses}
-            columns={[
-              { label: 'Kind', getter: (r: { kind: string }) => r.kind },
-              { label: 'Name', getter: (r: { name: string }) => r.name },
-              { label: 'Namespace', getter: (r: { namespace: string }) => r.namespace },
-              {
-                label: 'Applied',
-                getter: (r: { applied: string }) => (
-                  <StatusLabel status={conditionToStatus(r.applied)}>
-                    {r.applied === 'True' ? 'Yes' : r.applied === 'False' ? 'No' : 'Unknown'}
-                  </StatusLabel>
-                ),
-              },
-              {
-                label: 'Available',
-                getter: (r: { available: string }) => (
-                  <StatusLabel status={conditionToStatus(r.available)}>
-                    {r.available === 'True' ? 'Yes' : r.available === 'False' ? 'No' : 'Unknown'}
-                  </StatusLabel>
-                ),
-              },
-            ]}
-          />
-        </SectionBox>
-      )}
-
-      <SectionBox title="Conditions">
-        <ConditionsTable resource={work} />
-      </SectionBox>
     </>
   );
 }

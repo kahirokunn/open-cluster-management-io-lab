@@ -1,4 +1,6 @@
-import { KubeObject } from '@kinvolk/headlamp-plugin/lib/k8s/cluster';
+import { K8s } from '@kinvolk/headlamp-plugin/lib';
+
+const { KubeObject } = K8s.cluster;
 
 // --- Hub Operator ---
 
@@ -30,6 +32,12 @@ export class ClusterManager extends KubeObject {
 
 export class ManagedCluster extends KubeObject {
   static kind = 'ManagedCluster';
+  static get detailsRoute() {
+    return 'ocm-cluster-detail';
+  }
+  static get listRoute() {
+    return 'ocm-clusters';
+  }
   static apiName = 'managedclusters';
   static apiVersion = 'cluster.open-cluster-management.io/v1';
   static isNamespaced = false;
@@ -69,6 +77,12 @@ export class ManagedClusterSetBinding extends KubeObject {
 
 export class Placement extends KubeObject {
   static kind = 'Placement';
+  static get detailsRoute() {
+    return 'ocm-placement-detail';
+  }
+  static get listRoute() {
+    return 'ocm-placements';
+  }
   static apiName = 'placements';
   static apiVersion = 'cluster.open-cluster-management.io/v1beta1';
   static isNamespaced = true;
@@ -78,13 +92,24 @@ export class Placement extends KubeObject {
   }
 }
 
+export class AddOnPlacementScore extends KubeObject {
+  static kind = 'AddOnPlacementScore';
+  static apiName = 'addonplacementscores';
+  static apiVersion = 'cluster.open-cluster-management.io/v1alpha1';
+  static isNamespaced = true;
+
+  get scores(): { name: string; value: number }[] {
+    return this.jsonData.status?.scores ?? [];
+  }
+}
+
 export class PlacementDecision extends KubeObject {
   static kind = 'PlacementDecision';
   static apiName = 'placementdecisions';
   static apiVersion = 'cluster.open-cluster-management.io/v1beta1';
   static isNamespaced = true;
 
-  get decisions(): Array<{ clusterName: string; reason: string }> {
+  get decisions(): Array<{ clusterName: string; reason: string; score?: number }> {
     return this.jsonData.status?.decisions ?? [];
   }
 }
@@ -104,6 +129,12 @@ export class ManagedClusterAddOn extends KubeObject {
 
 export class ClusterManagementAddOn extends KubeObject {
   static kind = 'ClusterManagementAddOn';
+  static get detailsRoute() {
+    return 'ocm-addon-detail';
+  }
+  static get listRoute() {
+    return 'ocm-addons';
+  }
   static apiName = 'clustermanagementaddons';
   static apiVersion = 'addon.open-cluster-management.io/v1beta1';
   static isNamespaced = false;
@@ -125,12 +156,19 @@ export class ClusterManagementAddOn extends KubeObject {
 
 export class Policy extends KubeObject {
   static kind = 'Policy';
+  static get detailsRoute() {
+    return 'ocm-policy-detail';
+  }
+  static get listRoute() {
+    return 'ocm-policies';
+  }
   static apiName = 'policies';
   static apiVersion = 'policy.open-cluster-management.io/v1';
   static isNamespaced = true;
 
   get complianceState(): string {
-    return this.jsonData.status?.compliant ?? 'Pending';
+    if (this.jsonData.spec?.disabled) return 'Disabled';
+    return this.jsonData.status?.compliant || 'Unknown';
   }
 }
 
@@ -152,6 +190,12 @@ export class PolicySet extends KubeObject {
 
 export class ManifestWork extends KubeObject {
   static kind = 'ManifestWork';
+  static get detailsRoute() {
+    return 'ocm-manifestwork-detail';
+  }
+  static get listRoute() {
+    return 'ocm-manifestwork';
+  }
   static apiName = 'manifestworks';
   static apiVersion = 'work.open-cluster-management.io/v1';
   static isNamespaced = true;
@@ -160,12 +204,55 @@ export class ManifestWork extends KubeObject {
     return this.jsonData.spec?.workload?.manifests?.length ?? 0;
   }
 
-  get manifests(): Array<{
-    apiVersion: string;
-    kind: string;
-    metadata: { name: string; namespace?: string };
-  }> {
+  get manifests(): Manifest[] {
     return this.jsonData.spec?.workload?.manifests ?? [];
+  }
+}
+
+/** A Kubernetes object that a ManifestWork applies to its cluster. */
+export interface Manifest {
+  apiVersion: string;
+  kind: string;
+  metadata: { name: string; namespace?: string };
+}
+
+/** Totals of the ManifestWorks a ManifestWorkReplicaSet created. */
+export interface ReplicaSetSummary {
+  total?: number;
+  applied?: number;
+  available?: number;
+}
+
+export class ManifestWorkReplicaSet extends KubeObject {
+  static kind = 'ManifestWorkReplicaSet';
+  static get detailsRoute() {
+    return 'ocm-manifestworkreplicaset-detail';
+  }
+  static get listRoute() {
+    return 'ocm-manifestworkreplicasets';
+  }
+  static apiName = 'manifestworkreplicasets';
+  static apiVersion = 'work.open-cluster-management.io/v1alpha1';
+  static isNamespaced = true;
+
+  get placementRefs(): Array<{ name: string; rolloutStrategy?: { type?: string } }> {
+    return this.jsonData.spec?.placementRefs ?? [];
+  }
+
+  get manifests(): Manifest[] {
+    return this.jsonData.spec?.manifestWorkTemplate?.workload?.manifests ?? [];
+  }
+
+  get summary(): ReplicaSetSummary {
+    return this.jsonData.status?.summary ?? {};
+  }
+
+  get placementSummaries(): Array<{
+    name: string;
+    availableDecisionGroups?: string;
+    summary?: ReplicaSetSummary;
+  }> {
+    return this.jsonData.status?.placementSummary ?? [];
   }
 }
 
@@ -176,6 +263,7 @@ export class Klusterlet extends KubeObject {
   static apiName = 'klusterlets';
   static apiVersion = 'operator.open-cluster-management.io/v1';
   static isNamespaced = false;
+  static readonly defaultAgentNamespace = 'open-cluster-management-agent';
 
   get deployMode(): string {
     return this.jsonData.spec?.deployOption?.mode ?? 'Default';
@@ -185,8 +273,10 @@ export class Klusterlet extends KubeObject {
     return this.jsonData.spec?.clusterName ?? '';
   }
 
-  get registrationNamespace(): string {
-    return this.jsonData.spec?.namespace ?? 'open-cluster-management-agent';
+  get agentNamespace(): string {
+    const mode = this.deployMode;
+    if (mode === 'Hosted' || mode === 'SingletonHosted') return this.metadata.name;
+    return this.jsonData.spec?.namespace || Klusterlet.defaultAgentNamespace;
   }
 }
 
