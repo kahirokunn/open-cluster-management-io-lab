@@ -42,5 +42,8 @@
       "en",
       "ja"
     ]
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
   }
 }

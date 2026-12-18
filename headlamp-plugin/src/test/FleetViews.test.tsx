@@ -93,6 +93,24 @@ afterEach(cleanup);
 
 const rowOf = (text: string | RegExp) => within(screen.getByText(text).closest('tr')!);
 
+it('allows direct edits only for standalone ManifestWorks', () => {
+  const work = { ...resource('hub', 'example'), manifestCount: 0 };
+  api.work.mockReturnValue([work]);
+  const view = render(<ManifestWorkDetail />);
+  expect(screen.getByRole('button', { name: 'Edit Spec' })).toBeTruthy();
+  for (const owner of [
+    { labels: { 'open-cluster-management.io/addon-name': 'cluster-proxy' } },
+    { ownerReferences: [{ controller: true }] },
+    {
+      annotations: { 'work.open-cluster-management.io/manifestworkreplicaset-owner': 'fleet/app' },
+    },
+  ]) {
+    api.work.mockReturnValue([{ ...work, metadata: { ...work.metadata, ...owner } }]);
+    view.rerender(<ManifestWorkDetail />);
+    expect(screen.queryByRole('button', { name: 'Edit Spec' })).toBeNull();
+  }
+});
+
 function resource(cluster: string, name: string, labels = {}) {
   const metadata = { name, labels };
   return { cluster, metadata, jsonData: { metadata } };

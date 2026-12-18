@@ -8,12 +8,14 @@ import {
   SimpleTable,
 } from '@kinvolk/headlamp-plugin/lib/components/common';
 import { ResourceErrorNotice } from '../common/ResourceState';
+import { SpecEditor } from '../common/SpecEditor';
 import { ConditionStatusLabel } from '../common/StatusLabel';
 import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoordinates';
 import { getConditionStatus } from '../helpers';
+import { replicaSetOf } from '../manifestworkreplicaset/owner';
 import { ManifestWork } from '../resources';
 import ManifestsSection from './ManifestsSection';
-import WorkSource from './WorkSource';
+import WorkSource, { workController } from './WorkSource';
 
 interface ManifestStatus {
   resourceMeta?: { kind?: string; name?: string; namespace?: string };
@@ -76,6 +78,7 @@ export default function ManifestWorkDetail(selected: DetailCoordinates = {}) {
 
   const applied = getConditionStatus(work.jsonData.status?.conditions, 'Applied');
   const available = getConditionStatus(work.jsonData.status?.conditions, 'Available');
+  const generated = replicaSetOf(work) || workController(work);
 
   const resourceStatuses: ManifestStatus[] = work.jsonData.status?.resourceStatus?.manifests ?? [];
 
@@ -89,6 +92,7 @@ export default function ManifestWorkDetail(selected: DetailCoordinates = {}) {
       <DetailsGrid
         noDefaultActions
         resourceType={ManifestWork}
+        actions={generated ? [] : [<SpecEditor key="edit-work" item={work} disabled={!!error} />]}
         name={work.metadata.name}
         cluster={work.cluster}
         namespace={work.metadata.namespace}

@@ -8,6 +8,7 @@ import {
   SimpleTable,
 } from '@kinvolk/headlamp-plugin/lib/components/common';
 import { ResourceErrorNotice } from '../common/ResourceState';
+import { SpecEditor } from '../common/SpecEditor';
 import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoordinates';
 import ManifestsSection from '../manifestwork/ManifestsSection';
 import ManifestWorkList from '../manifestwork/ManifestWorkList';
@@ -44,6 +45,7 @@ export default function ManifestWorkReplicaSetDetail(selected: DetailCoordinates
       <DetailsGrid
         noDefaultActions
         resourceType={ManifestWorkReplicaSet}
+        actions={[<SpecEditor key="edit-replica-set" item={replicaSet} disabled={!!error} />]}
         name={replicaSet.metadata.name}
         cluster={replicaSet.cluster}
         namespace={replicaSet.metadata.namespace}

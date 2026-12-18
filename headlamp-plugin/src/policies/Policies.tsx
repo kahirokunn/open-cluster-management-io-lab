@@ -9,6 +9,7 @@ import {
 import ManagedClusterLink from '../common/ManagedClusterLink';
 import OCMResourceList from '../common/OCMResourceList';
 import { ResourceErrorNotice, ResourceListState } from '../common/ResourceState';
+import { SpecEditor } from '../common/SpecEditor';
 import StatusLabel from '../common/StatusLabel';
 import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoordinates';
 import { useSelectedNamespaces } from '../common/useSelectedNamespaces';
@@ -177,6 +178,7 @@ export function PolicyDetail(selected: DetailCoordinates = {}) {
         namespace={policy.metadata.namespace}
         cluster={policy.cluster}
         withEvents
+        actions={source ? [] : [<SpecEditor key="edit-policy" item={policy} disabled={!!error} />]}
         extraInfo={[
           { name: t('Compliance'), value: <Compliance state={policy.complianceState} /> },
           { name: t('Remediation'), value: policy.jsonData.spec?.remediationAction || '-' },

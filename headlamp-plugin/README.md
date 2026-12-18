@@ -60,6 +60,16 @@ summary. Template reports come from copies with the corresponding
 `policy.open-cluster-management.io/root-policy` label, for example `fleet.require-labels`.
 Readers need access to the managed cluster namespaces to see their detailed violations.
 
+## Hub actions
+
+The detail page shows the hub connection and target before a write. The plugin uses the
+signed-in user's Kubernetes permissions on that connection.
+
+| Action | Effect |
+| --- | --- |
+| Create ManifestWork | A ManagedCluster such as `edge-west` is the target namespace on the hub. One or more YAML documents become the manifests of a new work. An existing work of the same name is never overwritten. |
+| Edit Spec | A Placement, source Policy, standalone ManifestWork or ManifestWorkReplicaSet can be edited. The patch checks UID and resource version. A status-only update preserves the edit, while a change to the spec blocks saving. Generated works and replicated policies are managed through their source. |
+
 ## Fleet topology in Map
 
 Open **Map** with the hub selected. Under **Scopes → Open Cluster Management**, **Fleet overview**
@@ -94,6 +104,7 @@ namespaces to request the corresponding lists directly.
 | --- | --- |
 | Hub user | `get`, `list`, and `watch` on the OCM resources used by each view. ManagedCluster and ManifestWork use `v1`. ManagedClusterSet and ManagedClusterSetBinding use `v1beta2`. Placement, PlacementDecision, and the add-on APIs use `v1beta1`. ManifestWorkReplicaSet uses `v1alpha1`. |
 | Score and policy reader | `get`, `list` and `watch` on `cluster.open-cluster-management.io/v1alpha1` AddOnPlacementScores and `policy.open-cluster-management.io/v1` Policies for the relevant views. |
+| Work or configuration author | `create` on ManifestWorks in the target namespace for new work, or `patch` on the edited resource. |
 | Headlamp discovery and Hub user | `list` and `watch` on the Hub's `multicluster.x-k8s.io/v1alpha1` ClusterProfiles in the namespaces used for discovery. |
 
 **Go to cluster** requires [Cluster Inventory discovery](https://github.com/kubernetes-sigs/headlamp/blob/main/docs/development/cluster-inventory.md)

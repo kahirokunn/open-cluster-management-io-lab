@@ -7,6 +7,7 @@ import {
   SimpleTable,
 } from '@kinvolk/headlamp-plugin/lib/components/common';
 import { ResourceErrorNotice } from '../common/ResourceState';
+import { SpecEditor } from '../common/SpecEditor';
 import { ConditionStatusLabel } from '../common/StatusLabel';
 import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoordinates';
 import { getConditionStatus } from '../helpers';
@@ -47,6 +48,7 @@ export default function ClusterDetail(selected: DetailCoordinates = {}) {
         namespace={cluster.metadata.namespace}
         withEvents
         actions={[
+          <SpecEditor key="create-work" item={cluster} createWork disabled={!!error} />,
           <GoToCluster
             key="go-to-cluster"
             hub={cluster.cluster}

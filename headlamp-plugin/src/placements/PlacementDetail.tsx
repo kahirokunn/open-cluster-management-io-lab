@@ -8,6 +8,7 @@ import {
 } from '@kinvolk/headlamp-plugin/lib/components/common';
 import ManagedClusterLink from '../common/ManagedClusterLink';
 import { ResourceErrorNotice, ResourceListState } from '../common/ResourceState';
+import { SpecEditor } from '../common/SpecEditor';
 import { ConditionStatusLabel } from '../common/StatusLabel';
 import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoordinates';
 import { getConditionStatus } from '../helpers';
@@ -77,6 +78,7 @@ export default function PlacementDetail(selected: DetailCoordinates = {}) {
       <DetailsGrid
         noDefaultActions
         resourceType={Placement}
+        actions={[<SpecEditor key="edit-placement" item={placement} disabled={!!error} />]}
         name={placement.metadata.name}
         cluster={placement.cluster}
         namespace={placement.metadata.namespace}
