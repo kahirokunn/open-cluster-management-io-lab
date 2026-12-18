@@ -13,6 +13,7 @@ import { DetailCoordinates, useDetailCoordinates } from '../common/useDetailCoor
 import { getConditionStatus } from '../helpers';
 import { ManagedCluster } from '../resources';
 import GoToCluster from './GoToCluster';
+import JoinCluster from './JoinCluster';
 
 export default function ClusterDetail(selected: DetailCoordinates = {}) {
   const { t } = useTranslation();
@@ -48,6 +49,11 @@ export default function ClusterDetail(selected: DetailCoordinates = {}) {
         namespace={cluster.metadata.namespace}
         withEvents
         actions={[
+          <JoinCluster
+            key={JSON.stringify([cluster.cluster, cluster.metadata.uid])}
+            cluster={cluster}
+            disabled={!!error}
+          />,
           <SpecEditor key="create-work" item={cluster} createWork disabled={!!error} />,
           <GoToCluster
             key="go-to-cluster"

@@ -2,10 +2,10 @@ import { ApiProxy } from '@kinvolk/headlamp-plugin/lib';
 import type { KubeObject } from '@kinvolk/headlamp-plugin/lib/k8s/cluster';
 import { ManifestWork } from '../resources';
 
-function writeResource(
+export function writeResource(
   hub: string,
   path: string,
-  method: 'PATCH' | 'POST',
+  method: 'PATCH' | 'POST' | 'PUT',
   body: unknown
 ) {
   if (!hub) throw new Error('Missing hub connection');
@@ -20,7 +20,7 @@ function writeResource(
   });
 }
 
-function readResource(hub: string, path: string) {
+export function readResource(hub: string, path: string) {
   if (!hub) throw new Error('Missing hub connection');
   return ApiProxy.clusterRequest(path, { cluster: hub, autoLogoutOnAuthError: false });
 }
@@ -62,7 +62,7 @@ export async function isLiveObject(item: KubeObject) {
 /** Apply only the reviewed change, and fail if the object was replaced or changed. */
 export function patchResource(
   item: KubeObject,
-  path: '/spec',
+  path: '/spec' | '/spec/hubAcceptsClient',
   value: unknown
 ) {
   const { uid, resourceVersion } = item.metadata;

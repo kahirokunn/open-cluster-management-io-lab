@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import JoinCluster from '../clusters/JoinCluster';
+import { registrationIdentity } from '../clusters/registration';
 import { SpecEditor } from '../common/SpecEditor';
 import type { ManagedCluster, Placement } from '../resources';
 import { i18n } from './i18n';
@@ -211,4 +213,132 @@ it('prevents confirmation after a competing spec change and never writes on canc
   expect(isDisabled('Confirm Update')).toBe(true);
   click('Cancel');
   expect(request).not.toHaveBeenCalled();
+});
+
+// PKCS#10 request for east:agent with the two standard OCM organizations.
+const csr = {
+  metadata: {
+    name: 'east-abc',
+    uid: 'csr-uid',
+    resourceVersion: '1',
+    labels: { 'open-cluster-management.io/cluster-name': 'east' },
+  },
+  spec: {
+    username: 'system:bootstrap:abcdef',
+    groups: ['system:bootstrappers:managedcluster'],
+    signerName: 'kubernetes.io/kube-apiserver-client',
+    usages: ['digital signature', 'key encipherment', 'client auth'],
+    request: btoa(`-----BEGIN CERTIFICATE REQUEST-----
+MIIBVzCB/wIBADCBnDEsMCoGA1UECgwjc3lzdGVtOm9wZW4tY2x1c3Rlci1tYW5h
+Z2VtZW50OmVhc3QxODA2BgNVBAoML3N5c3RlbTpvcGVuLWNsdXN0ZXItbWFuYWdl
+bWVudDptYW5hZ2VkLWNsdXN0ZXJzMTIwMAYDVQQDDClzeXN0ZW06b3Blbi1jbHVz
+dGVyLW1hbmFnZW1lbnQ6ZWFzdDphZ2VudDBZMBMGByqGSM49AgEGCCqGSM49AwEH
+A0IABEWdBWOMaB8eq6gFQOr0UM1UO0i7AfQrmwHwvHFf1QtumAr8CGUuOrbYClDo
+YG45E5at/D7GRUv95b/8ylsfUCGgADAKBggqhkjOPQQDAgNHADBEAiB0K7seDWuC
+h8LDgKmBXUzRJgm+Jqn73aHYikKMcEJ0HQIgdLx5dkZwF1ZewR0CQdCcOq6ek2+f
+5Jvjw5BWb70JQ8U=
+-----END CERTIFICATE REQUEST-----`),
+  },
+};
+
+it('rejects a mismatched subject, wrong requester, invalid signer, or previously denied CSR', () => {
+  const relabeled = {
+    ...csr,
+    metadata: {
+      ...csr.metadata,
+      name: 'west-abc',
+      labels: { 'open-cluster-management.io/cluster-name': 'west' },
+    },
+  };
+  expect(registrationIdentity(relabeled, 'west')).toBeUndefined();
+  for (const override of [
+    { username: 'other' },
+    { groups: [] },
+    { signerName: 'example.org/client' },
+    { request: 'bad' },
+    { usages: ['client auth', 'cert sign'] },
+  ]) {
+    expect(
+      registrationIdentity({ ...csr, spec: { ...csr.spec, ...override } }, 'east')
+    ).toBeUndefined();
+  }
+  expect(
+    registrationIdentity({ ...csr, status: { conditions: [{ type: 'Denied' }] } }, 'east')
+  ).toBeUndefined();
+});
+
+it('shows only a verified bootstrap requester for a CSR submitted by the gRPC server', async () => {
+  const proxy = 'system:serviceaccount:open-cluster-management-hub:grpc-server-sa';
+  const spec = {
+    ...csr.spec,
+    username: proxy,
+    groups: ['system:serviceaccounts:open-cluster-management-hub'],
+    signerName: 'open-cluster-management.io/grpc',
+  };
+  const forwarded = (user: string) => ({
+    spec,
+    metadata: { ...csr.metadata, annotations: { 'open-cluster-management.io/csr-user': user } },
+  });
+  const valid = forwarded(csr.spec.username);
+  request.mockResolvedValueOnce({
+    items: [
+      { spec, metadata: csr.metadata },
+      forwarded('system:open-cluster-management:east:agent'),
+      { ...valid, spec: { ...spec, signerName: csr.spec.signerName } },
+      { ...valid, spec: { ...spec, username: csr.spec.username } },
+      valid,
+    ],
+  });
+  render(<JoinCluster cluster={managed} />);
+  click('Review Registration');
+  await screen.findByRole('radio');
+  expect(screen.getByText(/system:bootstrap:abcdef/)).toBeTruthy();
+  expect(screen.queryByText(/grpc-server-sa/)).toBeNull();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('blocks CSR approval if the cluster was replaced during review', async () => {
+  request
+    .mockResolvedValueOnce({ items: [csr] })
+    .mockResolvedValueOnce({ metadata: { uid: 'new' } });
+  render(<JoinCluster cluster={managed} />);
+  click('Review Registration');
+  fireEvent.click(await screen.findByRole('radio'));
+  click('Approve Selected CSR');
+  await screen.findByText(/target changed/);
+  expect(request.mock.calls.some(([, opts]) => opts.method)).toBe(false);
+});
+
+it('requires an explicit CSR choice and keeps certificate approval separate from hub acceptance', async () => {
+  request
+    .mockResolvedValueOnce({ items: [csr] })
+    .mockResolvedValueOnce(managed)
+    .mockResolvedValue({});
+  render(<JoinCluster cluster={managed} />);
+  click('Review Registration');
+  const choice = await screen.findByRole('radio');
+  expect(isDisabled('Approve Selected CSR')).toBe(true);
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(choice);
+  click('Approve Selected CSR');
+  await screen.findByText(/CSR approval recorded/);
+  const approval = sent(2);
+  expect(approval.path).toBe(
+    '/apis/certificates.k8s.io/v1/certificatesigningrequests/east-abc/approval'
+  );
+  expect(approval.opts).toMatchObject({ cluster: hub, method: 'PUT' });
+  expect(approval.body).toMatchObject({
+    metadata: csr.metadata,
+    status: { conditions: [{ type: 'Approved' }] },
+  });
+  expect(request).toHaveBeenCalledTimes(3);
+  click('Accept on Hub');
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+  const acceptance = sent(3);
+  expect(acceptance.path).toBe('/apis/cluster.open-cluster-management.io/v1/managedclusters/east');
+  expect(acceptance.body.at(-1)).toEqual({
+    op: 'add',
+    path: '/spec/hubAcceptsClient',
+    value: true,
+  });
 });

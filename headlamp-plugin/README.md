@@ -1,6 +1,7 @@
 # Open Cluster Management
 
-The Open Cluster Management (OCM) plugin helps fleet operators monitor clusters, placements, work and add-ons. When Headlamp
+The Open Cluster Management (OCM) plugin helps fleet operators review registrations, inspect
+placement decisions and policy violations, distribute manifests, and monitor work and add-ons. When Headlamp
 discovers a managed cluster from its OCM ClusterProfile, operators can go from the cluster's OCM
 details page to the cluster itself in Headlamp.
 
@@ -67,6 +68,7 @@ signed-in user's Kubernetes permissions on that connection.
 
 | Action | Effect |
 | --- | --- |
+| Review Registration | **Approve Selected CSR** approves one pending bootstrap request, including requests to rejoin. For the OCM gRPC signer the dialog shows the original requester recorded by the gRPC server. **Accept on Hub** independently sets `spec.hubAcceptsClient` to true. Neither action alone indicates that the cluster has joined. |
 | Create ManifestWork | A ManagedCluster such as `edge-west` is the target namespace on the hub. One or more YAML documents become the manifests of a new work. An existing work of the same name is never overwritten. |
 | Edit Spec | A Placement, source Policy, standalone ManifestWork or ManifestWorkReplicaSet can be edited. The patch checks UID and resource version. A status-only update preserves the edit, while a change to the spec blocks saving. Generated works and replicated policies are managed through their source. |
 
@@ -104,6 +106,7 @@ namespaces to request the corresponding lists directly.
 | --- | --- |
 | Hub user | `get`, `list`, and `watch` on the OCM resources used by each view. ManagedCluster and ManifestWork use `v1`. ManagedClusterSet and ManagedClusterSetBinding use `v1beta2`. Placement, PlacementDecision, and the add-on APIs use `v1beta1`. ManifestWorkReplicaSet uses `v1alpha1`. |
 | Score and policy reader | `get`, `list` and `watch` on `cluster.open-cluster-management.io/v1alpha1` AddOnPlacementScores and `policy.open-cluster-management.io/v1` Policies for the relevant views. |
+| Registration reviewer | `list` on CertificateSigningRequests, `update` on `certificatesigningrequests/approval` and `approve` on the applicable signer (`kubernetes.io/kube-apiserver-client` or `open-cluster-management.io/grpc`). Hub acceptance requires `patch` on ManagedClusters and `update` on `managedclusters/accept` in `register.open-cluster-management.io`. |
 | Work or configuration author | `create` on ManifestWorks in the target namespace for new work, or `patch` on the edited resource. |
 | Headlamp discovery and Hub user | `list` and `watch` on the Hub's `multicluster.x-k8s.io/v1alpha1` ClusterProfiles in the namespaces used for discovery. |
 
