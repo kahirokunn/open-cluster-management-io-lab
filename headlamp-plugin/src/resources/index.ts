@@ -166,6 +166,12 @@ export class PolicySet extends KubeObject {
 
 export class ManifestWork extends KubeObject {
   static kind = 'ManifestWork';
+  static get detailsRoute() {
+    return 'ocm-manifestwork-detail';
+  }
+  static get listRoute() {
+    return 'ocm-manifestwork';
+  }
   static apiName = 'manifestworks';
   static apiVersion = 'work.open-cluster-management.io/v1';
   static isNamespaced = true;
@@ -174,12 +180,55 @@ export class ManifestWork extends KubeObject {
     return this.jsonData.spec?.workload?.manifests?.length ?? 0;
   }
 
-  get manifests(): Array<{
-    apiVersion: string;
-    kind: string;
-    metadata: { name: string; namespace?: string };
-  }> {
+  get manifests(): Manifest[] {
     return this.jsonData.spec?.workload?.manifests ?? [];
+  }
+}
+
+/** A Kubernetes object that a ManifestWork applies to its cluster. */
+export interface Manifest {
+  apiVersion: string;
+  kind: string;
+  metadata: { name: string; namespace?: string };
+}
+
+/** Totals of the ManifestWorks a ManifestWorkReplicaSet created. */
+export interface ReplicaSetSummary {
+  total?: number;
+  applied?: number;
+  available?: number;
+}
+
+export class ManifestWorkReplicaSet extends KubeObject {
+  static kind = 'ManifestWorkReplicaSet';
+  static get detailsRoute() {
+    return 'ocm-manifestworkreplicaset-detail';
+  }
+  static get listRoute() {
+    return 'ocm-manifestworkreplicasets';
+  }
+  static apiName = 'manifestworkreplicasets';
+  static apiVersion = 'work.open-cluster-management.io/v1alpha1';
+  static isNamespaced = true;
+
+  get placementRefs(): Array<{ name: string; rolloutStrategy?: { type?: string } }> {
+    return this.jsonData.spec?.placementRefs ?? [];
+  }
+
+  get manifests(): Manifest[] {
+    return this.jsonData.spec?.manifestWorkTemplate?.workload?.manifests ?? [];
+  }
+
+  get summary(): ReplicaSetSummary {
+    return this.jsonData.status?.summary ?? {};
+  }
+
+  get placementSummaries(): Array<{
+    name: string;
+    availableDecisionGroups?: string;
+    summary?: ReplicaSetSummary;
+  }> {
+    return this.jsonData.status?.placementSummary ?? [];
   }
 }
 
