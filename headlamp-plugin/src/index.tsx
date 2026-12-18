@@ -3,6 +3,7 @@ import AddOnDetail from './addons/AddOnDetail';
 import AddOnList from './addons/AddOnList';
 import ClusterDetail from './clusters/ClusterDetail';
 import ClusterList from './clusters/ClusterList';
+import ClusterSets from './clusters/ClusterSets';
 import OCMPage from './common/OCMPage';
 import ManagedOverview from './managed/ManagedOverview';
 import ManifestWorkDetail from './manifestwork/ManifestWorkDetail';
@@ -11,7 +12,7 @@ import ManifestWorkReplicaSetDetail from './manifestworkreplicaset/ManifestWorkR
 import ManifestWorkReplicaSetList from './manifestworkreplicaset/ManifestWorkReplicaSetList';
 import Overview from './overview/Overview';
 import PlacementDetail from './placements/PlacementDetail';
-import PlacementList from './placements/PlacementList';
+import PlacementList, { AddOnScoreList } from './placements/PlacementList';
 import { registerOCMSidebar } from './sidebar';
 
 // Top-level OCM sidebar group, which shows the pages for the selected cluster's role
@@ -69,6 +70,25 @@ registerRoute({
   ),
 });
 
+registerSidebarEntry({
+  parent: 'ocm',
+  name: 'ocm-clustersets',
+  label: 'Cluster Sets',
+  url: '/ocm/clustersets',
+});
+
+registerRoute({
+  path: '/ocm/clustersets',
+  sidebar: 'ocm-clustersets',
+  name: 'ocm-clustersets',
+  exact: true,
+  component: () => (
+    <OCMPage clusterRole="hub" title="Cluster Sets">
+      <ClusterSets />
+    </OCMPage>
+  ),
+});
+
 // Placements
 registerSidebarEntry({
   parent: 'ocm',
@@ -85,6 +105,7 @@ registerRoute({
   component: () => (
     <OCMPage clusterRole="hub" title="Placements">
       <PlacementList />
+      <AddOnScoreList />
     </OCMPage>
   ),
 });

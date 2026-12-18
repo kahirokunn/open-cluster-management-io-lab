@@ -77,6 +77,12 @@ export class ManagedClusterSetBinding extends KubeObject {
 
 export class Placement extends KubeObject {
   static kind = 'Placement';
+  static get detailsRoute() {
+    return 'ocm-placement-detail';
+  }
+  static get listRoute() {
+    return 'ocm-placements';
+  }
   static apiName = 'placements';
   static apiVersion = 'cluster.open-cluster-management.io/v1beta1';
   static isNamespaced = true;
@@ -86,13 +92,24 @@ export class Placement extends KubeObject {
   }
 }
 
+export class AddOnPlacementScore extends KubeObject {
+  static kind = 'AddOnPlacementScore';
+  static apiName = 'addonplacementscores';
+  static apiVersion = 'cluster.open-cluster-management.io/v1alpha1';
+  static isNamespaced = true;
+
+  get scores(): { name: string; value: number }[] {
+    return this.jsonData.status?.scores ?? [];
+  }
+}
+
 export class PlacementDecision extends KubeObject {
   static kind = 'PlacementDecision';
   static apiName = 'placementdecisions';
   static apiVersion = 'cluster.open-cluster-management.io/v1beta1';
   static isNamespaced = true;
 
-  get decisions(): Array<{ clusterName: string; reason: string }> {
+  get decisions(): Array<{ clusterName: string; reason: string; score?: number }> {
     return this.jsonData.status?.decisions ?? [];
   }
 }

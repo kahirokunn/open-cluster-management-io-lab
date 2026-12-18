@@ -14,6 +14,7 @@ const ocmEntry = { parent: null, name: 'ocm', label: 'OCM', icon: 'vaadin:cluste
 const hubPages = [
   'ocm-overview',
   'ocm-clusters',
+  'ocm-clustersets',
   'ocm-placements',
   'ocm-manifestwork',
   'ocm-manifestworkreplicasets',

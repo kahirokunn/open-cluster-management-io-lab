@@ -15,8 +15,9 @@ Headlamp includes the selected cluster in each URL. These examples use a hub con
 | --- | --- | --- |
 | Overview | `/c/fleet-hub/ocm/overview` | Fleet availability, joined clusters, Placements, work, and add-ons |
 | Clusters | `/c/fleet-hub/ocm/clusters` | ManagedCluster availability, Kubernetes version, and capacity |
+| Cluster Sets | `/c/fleet-hub/ocm/clustersets` | Members of each ManagedClusterSet on each hub and the binding status in the selected namespaces |
 | ManagedCluster | `/c/fleet-hub/ocm/clusters/edge-west` | Cluster conditions, capacity, claims, and taints, with **Go to cluster** when Headlamp discovered the cluster |
-| Placements | `/c/fleet-hub/ocm/placements/fleet/observability` | Placement conditions and selected clusters |
+| Placements | `/c/fleet-hub/ocm/placements/fleet/observability` | Selectors, prioritizer weights, current add-on scores, decision groups and the scores reported by PlacementDecision |
 | ManifestWork | `/c/fleet-hub/ocm/manifestwork/edge-west/observability` | Target cluster, manifest YAML, applied and available conditions, failure reasons and feedback for each resource |
 | ManifestWorkReplicaSet | `/c/fleet-hub/ocm/manifestworkreplicasets/fleet/observability` | Placements and their rollout, the manifest template, and the ManifestWork created on each cluster |
 | Add-ons | `/c/fleet-hub/ocm/addons/cluster-proxy` | Add-on install strategy and each ManagedClusterAddOn's status |
@@ -39,11 +40,24 @@ where you sign in to it and use Headlamp's own views. If Headlamp discovered sev
 the cluster, such as one for each ClusterProfile namespace, the button opens a menu of them by
 namespace and access provider.
 
+## Placement reports
+
+The Placements page lists all reported scores in the selected namespaces, including scores
+that no Placement currently uses. Each Placement detail shows the weights and reports it uses.
+
+With the OCM scheduler, an `Additive` Placement starts with `Balance` and `Steady` at weight 1.
+An explicit configuration replaces the corresponding weight. `Exact` uses only the configured
+prioritizers. A weight of zero disables a prioritizer. For a score named `price` from
+`edge-west/cost`, a value of 4 at weight -2 contributes -8. An expired report or a missing
+score contributes zero. These inputs can change after scheduling. The selected cluster table
+shows the score from the decision when the scheduler reports one.
+
 ## API access
 
 | User | API and required access |
 | --- | --- |
-| Hub user | `get`, `list`, and `watch` on the OCM resources used by each view. ManagedCluster and ManifestWork use `v1`. Placement, PlacementDecision, and the add-on APIs use `v1beta1`. ManifestWorkReplicaSet uses `v1alpha1`. |
+| Hub user | `get`, `list`, and `watch` on the OCM resources used by each view. ManagedCluster and ManifestWork use `v1`. ManagedClusterSet and ManagedClusterSetBinding use `v1beta2`. Placement, PlacementDecision, and the add-on APIs use `v1beta1`. ManifestWorkReplicaSet uses `v1alpha1`. |
+| Score reader | `get`, `list` and `watch` on `cluster.open-cluster-management.io/v1alpha1` AddOnPlacementScores for the relevant views. |
 | Headlamp discovery and Hub user | `list` and `watch` on the Hub's `multicluster.x-k8s.io/v1alpha1` ClusterProfiles in the namespaces used for discovery. |
 
 **Go to cluster** requires [Cluster Inventory discovery](https://github.com/kubernetes-sigs/headlamp/blob/main/docs/development/cluster-inventory.md)
