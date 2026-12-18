@@ -4,7 +4,8 @@ The Open Cluster Management (OCM) plugin helps fleet operators monitor clusters,
 discovers a managed cluster from its OCM ClusterProfile, operators can go from the cluster's OCM
 details page to the cluster itself in Headlamp.
 
-The plugin requires a current Headlamp build with support for per-connection namespace requests in `KubeObject.useList`.
+The plugin requires a current Headlamp build with `registerMapSource`, `registerKindIcon`,
+and support for per-connection namespace requests in `KubeObject.useList`.
 
 ## Views
 
@@ -13,6 +14,7 @@ Headlamp includes the selected cluster in each URL. These examples use a hub con
 
 | View | Example URL | What it shows |
 | --- | --- | --- |
+| Map | `/c/fleet-hub+edge-west/map` | Placement decisions and ClusterProfiles on the hub, work distribution, and related objects on the selected clusters |
 | Overview | `/c/fleet-hub/ocm/overview` | Fleet availability, joined clusters, Placements, work, and add-ons |
 | Clusters | `/c/fleet-hub/ocm/clusters` | ManagedCluster availability, Kubernetes version, and capacity |
 | Cluster Sets | `/c/fleet-hub/ocm/clustersets` | Members of each ManagedClusterSet on each hub and the binding status in the selected namespaces |
@@ -57,6 +59,34 @@ shows the score from the decision when the scheduler reports one.
 summary. Template reports come from copies with the corresponding
 `policy.open-cluster-management.io/root-policy` label, for example `fleet.require-labels`.
 Readers need access to the managed cluster namespaces to see their detailed violations.
+
+## Fleet topology in Map
+
+Open **Map** with the hub selected. Under **Scopes → Open Cluster Management**, **Fleet overview**
+is enabled by default. It adds the hub and one card per ManagedCluster to the sources you have
+selected in Headlamp. Each cluster card shows its hub and availability. Open it for the number of
+ManifestWorks and apply failures in its cluster namespace. Counts show **Unknown** when a current
+list is unavailable. Selecting a namespace includes its ManifestWorks and their distribution targets in the overview.
+
+| To inspect | Follow in Map |
+| --- | --- |
+| Distribution to one cluster | Select a ManagedCluster such as `east` and choose **Show distribution for east**. Follow a PlacementDecision to its Placement, or open a ManifestWork addressed to `east`. Follow a ClusterProfile back to its binding, or inspect the selected cluster’s add-ons and their default, desired, and applied configurations. |
+| What a Work applied | Choose **Trace this ManifestWork**. The Work detail keeps each manifest and its reported conditions. For a generated Work, the trace shows its ManifestWorkReplicaSet and referenced Placements. A verified live object appears once per connection. Each link opens the object through that connection. If the spoke is unavailable, a declaration shows what the Work requested and why the object could not be verified. A live Deployment leads to **Show owned ReplicaSets** and **Show owned Pods**. **Back to fleet overview** returns to the cluster cards. |
+| All OCM objects | Enable **Fleet resources** for the installed OCM API groups and SIG Multicluster ClusterProfile and PlacementDecision objects. Discovery uses a served version for each kind. Profiles on one API server with the same inventory member ID link to the same member. |
+| Kubernetes and third-party objects related to OCM | Enable **Related resources**. Follow relationships such as ManifestWorkReplicaSet to ManifestWork, add-on to agent, or policy binding to policy. Open a group's preview to reach its members. |
+
+Select a Pod or workload to open its standard Headlamp details, including containers and events where applicable. The **OCM distribution** section links the object to the fleet. On a generic custom resource such as a Widget, open **OCM distribution** from the detail header to see its relationships. ManagedCluster, Placement, ManifestWork, ManifestWorkReplicaSet, ClusterManagementAddOn and hub Policies use their OCM detail views. On a managed cluster, Policy opens its local custom resource.
+A temporary connection failure shows **Reconnecting** in the affected details until the next
+successful read. A denied request, a missing object, or a changed owner UID is reported separately.
+Cluster Inventory connections use their originating ClusterProfile and its UID. A Cluster API
+connection alone does not establish an OCM registration. Static connections use the reported
+cluster identity or advertised API server URL. Linking an AppliedManifestWork to its originating
+hub also requires a matching hub URL hash.
+
+The map uses the reader's list/watch permissions on the selected clusters. Only **Related resources** scans metadata across
+resource kinds to find dependents known only by owner UID or controller labels. Across selected clusters at most four reverse lookups run at once. After the initial scan they rotate over five minutes. Named references and workload children are tracked separately.
+Secret reads request metadata only. Readers with namespace-only permissions can select their
+namespaces to request the corresponding lists directly.
 
 ## API access
 

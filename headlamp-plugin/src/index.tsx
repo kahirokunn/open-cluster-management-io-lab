@@ -10,6 +10,7 @@ import ManifestWorkDetail from './manifestwork/ManifestWorkDetail';
 import ManifestWorkList from './manifestwork/ManifestWorkList';
 import ManifestWorkReplicaSetDetail from './manifestworkreplicaset/ManifestWorkReplicaSetDetail';
 import ManifestWorkReplicaSetList from './manifestworkreplicaset/ManifestWorkReplicaSetList';
+import { registerFleetMap } from './map/FleetMap';
 import Overview from './overview/Overview';
 import PlacementDetail from './placements/PlacementDetail';
 import PlacementList, { AddOnScoreList } from './placements/PlacementList';
@@ -18,6 +19,7 @@ import { registerOCMSidebar } from './sidebar';
 
 // Top-level OCM sidebar group, which shows the pages for the selected cluster's role
 registerOCMSidebar();
+registerFleetMap();
 
 // Overview
 registerSidebarEntry({
